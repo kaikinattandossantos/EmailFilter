@@ -1,0 +1,66 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Pilha para o projeto de automação de e-mail com Lambda e EventBridge.
+
+Resources:
+  # 1.Permissão para função
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: LambdaBasicExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: '*' # Em um projeto real, restringiríamos isso.
+
+  # Função Lambda
+  EmailProcessorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meuProcessadorDeEmail-automatizado
+      Runtime: java17
+      Handler: com.example.AWS_Pipelinas.LambdaHandler::handleRequest # IMPORTANTE: Ajuste o pacote e classe!
+      MemorySize: 512
+      Timeout: 30
+      Role: !GetAtt LambdaExecutionRole.Arn 
+      Code:
+        S3Bucket: email-filter-bucker # BUCKET S3
+        S3Key: aws-pipelines.jar         # <-- Nome do arquivo .jar que vamos gerar
+      Environment:
+        Variables:
+          EMAIL_HOST: imap.gmail.com # Ou outro provedor
+          EMAIL_USER: kaikinattansg@gmail.com
+          EMAIL_APP_PASSWORD: sua-senha-de-app-de-16-digitos
+
+  # Gatilho (Regra do EventBridge)
+  ScheduledRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: GatilhoACada3Dias
+      Description: "Aciona a função Lambda de e-mail a cada 3 dias"
+      ScheduleExpression: "rate(3 days)"
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt EmailProcessorFunction.Arn
+          Id: "TargetFunctionV1"
+
+  # Permissão para o EventBridge poder invocar o Lambda
+  PermissionForEventsToInvokeLambda:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt EmailProcessorFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt ScheduledRule.Arn

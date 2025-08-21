@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  # Serviço do Banco de Dados PostgreSQL
+  db:
+    image: postgres:14
+    container_name: email_db
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: email_automator_db
+    ports:
+      - "5432:5432" # Mapeia a porta do container para a porta do seu computador
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Serviço da nossa Aplicação Java
+  app:
+    build: . # Constrói a imagem usando o Dockerfile na pasta atual
+    container_name: email_app
+    depends_on:
+      - db # Garante que o banco de dados inicie antes da aplicação
+    ports:
+      - "8080:8080"
+    environment:
+      # Sobrescreve as configurações do application.properties para conectar ao container do DB
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/email_automator_db
+      SPRING_DATASOURCE_USERNAME: user
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      # Passa as credenciais de e-mail como variáveis de ambiente (mais seguro)
+      EMAIL_USERNAME: ${EMAIL_USERNAME} # Use um arquivo .env ou defina no seu terminal
+      EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD}
+
+volumes:
+  postgres_data:

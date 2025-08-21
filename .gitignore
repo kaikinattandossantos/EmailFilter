@@ -1,33 +1,36 @@
-HELP.md
-target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+# Arquivos de log
+*.log
 
-### STS ###
-.apt_generated
+# Arquivos gerados pelo Maven
+/target/
+
+# Arquivos de ambiente local (MUITO IMPORTANTE para segredos)
+.env
+
+# Arquivos do sistema operacional
+.DS_Store
+Thumbs.db
+
+# Arquivos de configuração de IDEs
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
 .classpath
-.factorypath
 .project
 .settings
+.factorypath
+
+# STS (Spring Tool Suite)
+.apt_generated
 .springBeans
 .sts4-cache
 
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
+# NetBeans
 /nbproject/private/
 /nbbuild/
 /dist/
 /nbdist/
 /.nb-gradle/
 build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
-.vscode/
