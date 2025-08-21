@@ -37,7 +37,7 @@ Resources:
       Role: !GetAtt LambdaExecutionRole.Arn 
       Code:
         S3Bucket: email-filter-bucker # BUCKET S3
-        S3Key: aws-pipelines.jar         # <-- Nome do arquivo .jar que vamos gerar
+        S3Key: AWS_Pipelinas-0.0.1-SNAPSHOT.jar         # <-- Nome do arquivo .jar que vamos gerar
       Environment:
         Variables:
           EMAIL_HOST: imap.gmail.com # Ou outro provedor

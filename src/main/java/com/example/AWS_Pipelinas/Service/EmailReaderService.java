@@ -50,7 +50,19 @@ public class EmailReaderService {
 
             // Cria o critério de busca: e-mails que NÃO foram vistos (não lidos)
             FlagTerm unseenFlagTerm = new FlagTerm(new Flags(Flags.Flag.SEEN), false);
+            // Buscar todas não lidas
             Message[] messages = inbox.search(unseenFlagTerm);
+
+            // Limitar para o número que você quer processar
+            int total = messages.length;
+            int limit = Math.min(total, 5); // só as primeiras X mensagens
+            System.out.println("Processando " + limit + " e-mails não lidos");
+
+            for (int i = 0; i < limit; i++) {
+                Message email = messages[i];
+                System.out.println("Assunto: " + email.getSubject());
+            }
+
             
             return Arrays.asList(messages);
 
