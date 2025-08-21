@@ -1,9 +1,4 @@
-// Ajuste para o seu pacote
 package com.example.AWS_Pipelinas.Service;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.Properties;
 
 import jakarta.mail.Flags;
 import jakarta.mail.Folder;
@@ -11,7 +6,13 @@ import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.Store;
+import jakarta.mail.search.AndTerm;
 import jakarta.mail.search.FlagTerm;
+import jakarta.mail.search.ReceivedDateTerm;
+import jakarta.mail.search.SearchTerm;
+import jakarta.mail.search.ComparisonTerm;
+
+import java.util.*;
 
 public class EmailReaderService {
 
@@ -19,7 +20,6 @@ public class EmailReaderService {
     private final String username;
     private final String password;
 
-    // O serviço recebe as credenciais ao ser criado
     public EmailReaderService(String host, String username, String password) {
         this.host = host;
         this.username = username;
@@ -27,52 +27,76 @@ public class EmailReaderService {
     }
 
     /**
-     * Conecta-se à caixa de entrada e busca todos os e-mails não lidos.
-     * @return Uma lista de mensagens de e-mail.
-     * @throws MessagingException Se houver um problema de conexão ou autenticação.
+     * Busca e-mails não lidos do ano de 2025 e os categoriza.
+     * @param maxEmails máximo de e-mails a processar
      */
-    public List<Message> fetchUnreadEmails() throws MessagingException {
+    public Map<String, List<Message>> fetchAndCategorizeUnreadEmails(int maxEmails) throws MessagingException {
         Properties properties = new Properties();
         properties.put("mail.store.protocol", "imaps");
-        
         Session session = Session.getDefaultInstance(properties, null);
         Store store = null;
         Folder inbox = null;
-        
+
         try {
-            // Conecta ao provedor de e-mail (ex: Gmail)
             store = session.getStore("imaps");
             store.connect(this.host, this.username, this.password);
 
-            // Abre a pasta da caixa de entrada (INBOX)
             inbox = store.getFolder("INBOX");
-            inbox.open(Folder.READ_WRITE); // Abrimos com permissão de escrita para marcar como lido depois
+            inbox.open(Folder.READ_WRITE);
 
-            // Cria o critério de busca: e-mails que NÃO foram vistos (não lidos)
+            // 1️⃣ Filtro de e-mails não lidos
             FlagTerm unseenFlagTerm = new FlagTerm(new Flags(Flags.Flag.SEEN), false);
-            // Buscar todas não lidas
-            Message[] messages = inbox.search(unseenFlagTerm);
 
-            // Limitar para o número que você quer processar
-            int total = messages.length;
-            int limit = Math.min(total, 5); // só as primeiras X mensagens
-            System.out.println("Processando " + limit + " e-mails não lidos");
+            // 2️⃣ Filtro de e-mails do ano de 2025
+            Calendar calStart = Calendar.getInstance();
+            calStart.set(2025, Calendar.JANUARY, 1, 0, 0, 0);
+            Calendar calEnd = Calendar.getInstance();
+            calEnd.set(2025, Calendar.DECEMBER, 31, 23, 59, 59);
 
-            for (int i = 0; i < limit; i++) {
-                Message email = messages[i];
-                System.out.println("Assunto: " + email.getSubject());
+            ReceivedDateTerm after2025 = new ReceivedDateTerm(ComparisonTerm.GE, calStart.getTime());
+            ReceivedDateTerm before2025 = new ReceivedDateTerm(ComparisonTerm.LE, calEnd.getTime());
+
+            SearchTerm year2025 = new AndTerm(after2025, before2025);
+            SearchTerm finalFilter = new AndTerm(unseenFlagTerm, year2025);
+
+            Message[] messages = inbox.search(finalFilter);
+
+            // 3️⃣ Limitar ao máximo definido e inverter para pegar os mais recentes
+            List<Message> messageList = Arrays.asList(messages);
+            Collections.reverse(messageList);
+            if (messageList.size() > maxEmails) {
+                messageList = messageList.subList(0, maxEmails);
             }
 
-            
-            return Arrays.asList(messages);
+            // 4️⃣ Categorizar
+            Map<String, List<Message>> categorized = new HashMap<>();
+            categorized.put("PROMOÇÕES", new ArrayList<>());
+            categorized.put("VAGAS_DE_EMPREGO", new ArrayList<>());
+            categorized.put("MENSAGENS", new ArrayList<>());
+            categorized.put("RECUPERACAO_SENHA", new ArrayList<>());
+            categorized.put("OUTROS", new ArrayList<>());
+
+            for (Message email : messageList) {
+                String subject = email.getSubject() != null ? email.getSubject().toLowerCase() : "";
+
+                if (subject.contains("promo") || subject.contains("desconto") || subject.contains("oferta")) {
+                    categorized.get("PROMOÇÕES").add(email);
+                } else if (subject.contains("vaga") || subject.contains("emprego") || subject.contains("contratação")) {
+                    categorized.get("VAGAS_DE_EMPREGO").add(email);
+                } else if (subject.contains("senha") || subject.contains("recuperação")) {
+                    categorized.get("RECUPERACAO_SENHA").add(email);
+                } else if (!subject.isBlank()) {
+                    categorized.get("MENSAGENS").add(email);
+                } else {
+                    categorized.get("OUTROS").add(email);
+                }
+            }
+
+            return categorized;
 
         } finally {
-            if (inbox != null && inbox.isOpen()) {
-                inbox.close(false); // false -> não remove mensagens marcadas para deleção
-            }
-            if (store != null && store.isConnected()) {
-                store.close();
-            }
+            if (inbox != null && inbox.isOpen()) inbox.close(false);
+            if (store != null && store.isConnected()) store.close();
         }
     }
 }

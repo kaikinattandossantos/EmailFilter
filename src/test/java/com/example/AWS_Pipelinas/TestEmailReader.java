@@ -1,25 +1,28 @@
 package com.example.AWS_Pipelinas;
 
-import org.springframework.boot.test.context.SpringBootTest;
-
 import com.example.AWS_Pipelinas.Service.EmailReaderService;
+import jakarta.mail.Message;
+import java.util.List;
+import java.util.Map;
 
-@SpringBootTest
 public class TestEmailReader {
     public static void main(String[] args) {
-        // Aqui você coloca direto só pra testar
+        // Configuração de teste
         String host = "imap.gmail.com"; 
         String user = "kaikinattansg@gmail.com";
-        String password = ""; //Coloque a sua senha, tirei a minha por segurança
+        String password = "";
 
         EmailReaderService service = new EmailReaderService(host, user, password);
 
         try {
-            var emails = service.fetchUnreadEmails();
-            System.out.println("Emails não lidos: " + emails.size());
+            // Limite de 200 emails
+            Map<String, List<Message>> categorizedEmails = service.fetchAndCategorizeUnreadEmails(5);
 
-            for (var email : emails) {
-                System.out.println("Assunto: " + email.getSubject());
+            for (var entry : categorizedEmails.entrySet()) {
+                System.out.println("Categoria: " + entry.getKey() + " | Emails: " + entry.getValue().size());
+                for (var email : entry.getValue()) {
+                    System.out.println(" - Assunto: " + email.getSubject());
+                }
             }
 
         } catch (Exception e) {
@@ -27,4 +30,3 @@ public class TestEmailReader {
         }
     }
 }
-
